@@ -19,10 +19,14 @@ function icon(level) {
   return svg;
 }
 function put(r, id, title, level, text, link) { r.items.set(id, { title, level, text, link }); if (r === cur) render(); }
+// A row as shown: a finding the user dismissed for this sender becomes a note. The stored result is not changed.
+const WRONG = 'You said this warning is wrong for this sender.';
+function seen1(r, id, i) { return r.clear?.has(id) && ['warn', 'bad'].includes(i.level) ? { ...i, level: 'info', text: [].concat(i.text, WRONG), cleared: true } : i; }
+const shownItems = r => [...r.items].map(([id, i]) => seen1(r, id, i));
 function render() {
   const box = $('#results'); box.replaceChildren();
-  for (const [, i] of cur.items) {
-    const li = document.createElement('li'); li.className = i.level;
+  for (const [id, raw] of cur.items) {
+    const i = seen1(cur, id, raw), li = document.createElement('li'); li.className = i.level + (i.cleared ? ' cleared' : '');
     const b = document.createElement('b'); b.append(icon(i.level), i.title);
     li.append(b);
     for (const t of [].concat(i.text)) { const p = document.createElement('p'); p.textContent = t; li.append(p); }
@@ -31,21 +35,48 @@ function render() {
   }
 }
 function showVerdict() {
-  const v = C.verdict([...cur.items.values()]), el = $('#verdict');
+  const v = C.verdict(shownItems(cur)), el = $('#verdict');
   el.hidden = false; el.className = v.level; el.querySelector('h2').replaceChildren(icon(v.level), v.title); el.querySelector('p').textContent = v.text;
   showSafe(v.level); showActions(v.level);
 }
 // "Mark as safe" button under the results. Marking never hides or skips a check.
 function showSafe(level) {
-  const m = cur?.mail; $('#safe').hidden = !m; if (!m) return;
-  const dom = C.registrable(m.email.split('@').pop().toLowerCase()), free = C.FREEMAIL.has(dom), b = $('#mark');
+  const m = cur?.mail; $('#safe').hidden = !m; $('#fp').hidden = true; if (!m) return;
+  const dom = C.registrable(m.email.split('@').pop().toLowerCase()), free = C.FREEMAIL.has(dom), b = $('#mark'), w = $('#wrong');
+  const flagged = ['warn', 'bad'].includes(level), plan = flagged ? C.clearPlan(planItems(), cur.items.get('auth')?.level, m.email) : null;
+  // Mark as safe: for emails with nothing serious against them. On a High risk email the only route is "This warning is wrong".
+  b.hidden = !m.marked && level === 'bad';
   b.textContent = m.marked ? 'Remove the safe mark from this sender' : 'Mark this sender as safe';
-  b.disabled = !m.marked && level === 'bad';
-  $('#safe-note').textContent = m.marked ? '' : level === 'bad' ? 'Not available while this email is rated High risk.'
-    : free ? `Remembers this exact address only. ${dom} itself is never trusted, because anyone can open an account there.`
-    : `Remembers this address and adds ${dom} to your trusted domains. Every email is still checked.`;
+  w.hidden = !flagged; w.disabled = !plan?.ok; $('#unwrong').hidden = !m.clearedOn;
+  $('#safe-note').textContent = flagged && !plan.ok ? plan.why
+    : m.marked || b.hidden ? ''
+    : free ? `Mark as safe remembers this exact address only. ${dom} itself is never trusted, because anyone can open an account there.`
+    : `Mark as safe remembers this address and adds ${dom} to your trusted domains. Every email is still checked.`;
 }
-
+// Rows as currently shown, so a warning that is already dismissed is not offered again.
+const planItems = () => [...cur.items].map(([id, i]) => [id, seen1(cur, id, i)]);
+async function undoWrong() {
+  const m = cur?.mail; if (!m) return;
+  await chrome.storage.local.set(C.removeCleared(await chrome.storage.local.get({ cleared: {} }), m.email));
+  if (cur?.mail === m) verifyEmail(m, null);
+}
+function askWrong() {
+  const m = cur?.mail; if (!m) return;
+  const plan = C.clearPlan(planItems(), cur.items.get('auth')?.level, m.email); if (!plan.ok) return;
+  const fill = (sel, list) => { const ul = $(sel); ul.replaceChildren(); for (const x of list) { const li = document.createElement('li'); li.textContent = x.title; ul.append(li); } };
+  $('#fp-clear-head').textContent = `You are saying these warnings about ${C.clearKey(m.email)} are wrong. They will be shown as notes from now on:`;
+  fill('#fp-clear', plan.clear);
+  $('#fp-keep-head').textContent = plan.keep.length ? 'These stay, because they are about this email and not the sender:' : '';
+  fill('#fp-keep', plan.keep);
+  $('#fp-ok').checked = false; $('#fp-yes').disabled = true; $('#fp').hidden = false; pendingWrong = { mail: m, ids: plan.clear.map(x => x.id) };
+}
+let pendingWrong = null;
+async function confirmWrong() {
+  const p = pendingWrong; pendingWrong = null; $('#fp').hidden = true; if (!p || cur?.mail !== p.mail || !$('#fp-ok').checked) return;
+  const plan = C.clearPlan(planItems(), cur.items.get('auth')?.level, p.mail.email); if (!plan.ok) return; // re-checked at the moment of saving
+  await chrome.storage.local.set(C.addCleared(await chrome.storage.local.get({ cleared: {} }), p.mail.email, plan.clear.map(x => x.id), new Date().toISOString().slice(0, 10)));
+  if (cur?.mail === p.mail) verifyEmail(p.mail, null);
+}
 // Runs inside the Gmail tab, only after the user has pressed a button in the panel and confirmed.
 // It opens the email's own three-dot menu and picks one entry. Gmail's own confirmation box, where it has one,
 // is left for the user to click. If anything is not exactly as expected, nothing is clicked.
@@ -58,7 +89,8 @@ async function gmailAct(key, email, kind) {
   if (from.toLowerCase() !== String(email).toLowerCase()) return { ok: false, why: 'email' };
   const btn = [...msg.querySelectorAll('button[aria-label="More message options"], button.Wsq5Cf')].filter(shown)[0];
   if (!btn) return { ok: false, why: 'menu' };
-  const menus = () => [...document.querySelectorAll('[role="menu"]')].filter(shown);
+  // A menu drawn inside an email can never be Gmail's own, so anything inside a message is ignored.
+  const menus = () => [...document.querySelectorAll('[role="menu"]')].filter(m => shown(m) && !m.closest('[data-message-id], .a3s, .adn'));
   if (menus().length) return { ok: false, why: 'busy' };
   btn.click();
   let menu = null; for (let i = 0; i < 15 && !menu; i++) { await wait(100); menu = menus().at(-1) || null; }
@@ -110,10 +142,12 @@ async function toggleSafe() {
   if (cur?.mail === m) verifyEmail(m, null);
 }
 // The only places this extension may contact. Links in emails and the sender's own site are never on this list.
-const ALLOWED = new Set(['data.iana.org', 'dns.google', 'www.virustotal.com', 'rdap.org']);
+const ALLOWED = new Set(['data.iana.org', 'dns.google', 'www.virustotal.com']);
 async function getJson(url, opt = {}) {
-  if (!ALLOWED.has(new URL(url).hostname)) throw new Error('Blocked: not an approved lookup service');
-  const r = await fetch(url, { ...opt, signal: AbortSignal.timeout(12000) });
+  const u = new URL(url);
+  if (u.protocol !== 'https:' || u.username || u.password || !ALLOWED.has(u.hostname)) throw new Error('Blocked: not an approved lookup service');
+  // No cookies, no referrer, and a redirect is refused: it could lead to a server that is not on the list.
+  const r = await fetch(u.href, { ...opt, credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(12000) });
   if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
   return r.json();
 }
@@ -154,13 +188,13 @@ async function cached(key, fn) { // remembered until the browser closes
 }
 const rdap = domain => cached('rdap:' + domain, () => rdapLookup(domain));
 async function rdapLookup(domain) {
-  boot ||= getJson('https://data.iana.org/rdap/dns.json').catch(() => null);
-  const table = await boot; if (!table) boot = null;
-  for (const [, urls] of table?.services || []) for (const u of urls) if (u.startsWith('https:')) ALLOWED.add(new URL(u).hostname);
-  const tld = domain.split('.').pop(), hit = table?.services.find(s => s[0].includes(tld));
-  if (table && !hit) throw new Error('no public registry lookup for .' + tld);
-  const base = hit ? hit[1].find(u => u.startsWith('https')) : 'https://rdap.org/';
-  return C.parseRdap(await getJson(new URL('domain/' + domain, base).href));
+  if (!C.validDomain(domain)) throw new Error('not a valid domain name');
+  boot ||= getJson('https://data.iana.org/rdap/dns.json').then(C.rdapServices).catch(() => null);
+  const map = await boot; if (!map?.size) { boot = null; throw new Error('registry list not available'); }
+  const tld = domain.split('.').pop(), base = map.get(tld);
+  if (!base) throw new Error('no public registry lookup for .' + tld);
+  ALLOWED.add(new URL(base).hostname); // only the one registry this lookup needs
+  return C.parseRdap(await getJson(base + 'domain/' + domain));
 }
 const dns = (n, t) => getJson(`https://dns.google/resolve?name=${encodeURIComponent(n)}&type=${t}`).then(j => ({ exists: j.Status === 0, records: (j.Answer || []).map(a => a.data) }));
 
@@ -257,21 +291,24 @@ function setupLinkedIn(r, domain) {
   $('#li').onchange = upd; $('#li').reset(); upd();
 }
 
-const vtLookup = (domain, key) => cached('vt:' + domain, async () => { const a = (await getJson('https://www.virustotal.com/api/v3/domains/' + domain, { headers: { 'x-apikey': key } })).data.attributes; return { last_analysis_stats: a.last_analysis_stats, creation_date: a.creation_date, registrar: a.registrar }; });
+const vtLookup = (domain, key) => cached('vt:' + domain, async () => { if (!C.validDomain(domain)) throw new Error('not a valid domain name'); const a = (await getJson('https://www.virustotal.com/api/v3/domains/' + domain, { headers: { 'x-apikey': key } })).data.attributes; return { last_analysis_stats: a.last_analysis_stats, creation_date: a.creation_date, registrar: a.registrar }; });
 
 async function verifyEmail(mail, claimed) {
   const r = cur = { items: new Map(), mail };
   const domain = C.registrable(mail.email.split('@').pop().toLowerCase());
   $('#list').hidden = true; $('#email').hidden = false; $('#verdict').hidden = true; $('#li').hidden = true; $('#more').hidden = C.FREEMAIL.has(domain);
   $('#who').textContent = `${mail.name} <${mail.email}>`; render(); $('#status').textContent = 'Checking this sender...';
-  const cfg = await chrome.storage.local.get({ vtKey: '', trusted: [], safe: {} });
+  const cfg = await chrome.storage.local.get({ vtKey: '', trusted: [], safe: {}, cleared: {} });
   const mine = ownDomains(cfg.trusted, mail.me); mail.own = mine; mail.marked = !!cfg.safe[mail.email.toLowerCase()]; $('#safe').hidden = true; $('#acts').hidden = true;
   checkDisplay(r, mail, [...C.DEFAULT_TRUSTED, ...mine], mine);
   checkContent(r, domain, mine);
   checkAuth(r, domain);
   const note = C.safeNote(mail.email, cfg.safe, r.items.get('auth')?.level), known = note?.exact && note.level === 'info';
   if (note) { r.items = new Map([['safe', { title: 'Marked safe by you', level: note.level, text: note.text }], ...r.items]); render(); }
-  if (C.FREEMAIL.has(domain)) put(r, 'free', 'Free email address', known ? 'info' : 'warn', known ? `Sent from a free ${domain} address that you marked as safe.` : `Sent from ${domain}, so there is no company domain to check. Anyone can open an account under any name.`);
+  const gone = C.clearedNote(mail.email, cfg.cleared, r.items.get('auth')?.level); mail.clearedOn = gone ? true : false;
+  if (gone) { r.clear = new Set(gone.ids); r.items = new Map([['cleared', { title: 'Warnings dismissed by you', level: gone.level, text: gone.text }], ...r.items]); render(); }
+  if (!C.validDomain(domain)) put(r, 'name', 'Domain name', 'bad', 'The sender address does not contain a valid domain name. Nothing was looked up for it.');
+  else if (C.FREEMAIL.has(domain)) put(r, 'free', 'Free email address', known ? 'info' : 'warn', known ? `Sent from a free ${domain} address that you marked as safe.` : `Sent from ${domain}, so there is no company domain to check. Anyone can open an account under any name.`);
   else {
     checkName(r, domain, [...C.DEFAULT_TRUSTED, ...cfg.trusted], claimed);
     const vtP = cfg.vtKey ? vtLookup(domain, cfg.vtKey) : Promise.resolve(null);
@@ -285,7 +322,7 @@ async function verifyEmail(mail, claimed) {
 async function scanList(list, tabId, me) {
   const r = cur = { items: new Map(), mail: null };
   $('#email').hidden = true; $('#list').hidden = false;
-  const cfg = await chrome.storage.local.get({ trusted: [], safe: {} }), mine = ownDomains(cfg.trusted, me), trusted = [...C.DEFAULT_TRUSTED, ...cfg.trusted], own = new Set(trusted.map(C.registrable));
+  const cfg = await chrome.storage.local.get({ trusted: [], safe: {}, cleared: {} }), mine = ownDomains(cfg.trusted, me), trusted = [...C.DEFAULT_TRUSTED, ...cfg.trusted], own = new Set(trusted.map(C.registrable));
   const by = new Map();
   for (const x of list) { const e = x.email.toLowerCase(); if (!by.has(e)) by.set(e, { ...x, domain: C.registrable(e.split('@').pop()) }); }
   const all = [...by.values()]; let done = 0;
@@ -293,7 +330,8 @@ async function scanList(list, tabId, me) {
   const rank = { bad: 0, warn: 1, unknown: 2, info: 3, good: 4 };
   const one = async s => {
     const fake = C.nameCheck(s.name, s.email, [...trusted, ...mine], mine)[0];
-    if (fake) Object.assign(s, { level: fake.level, why: fake.text });
+    if (!C.validDomain(s.domain)) Object.assign(s, { level: 'bad', why: 'The address does not contain a valid domain name' });
+    else if (fake) Object.assign(s, { level: fake.level, why: fake.text });
     else if (own.has(s.domain)) Object.assign(s, { level: 'good', why: 'Known company. Open it to check the address is not forged' });
     else if (C.FREEMAIL.has(s.domain)) Object.assign(s, { level: 'info', why: cfg.safe[s.email.toLowerCase()] ? 'Personal address you marked as safe. Open it to check it is not forged' : 'Personal email address' });
     else {
@@ -304,6 +342,7 @@ async function scanList(list, tabId, me) {
       if (n.level !== 'good' && !(n.typo && age > 1825)) Object.assign(s, { level: n.level === 'bad' || a === 'bad' ? 'bad' : 'warn', why: n.text });
       else Object.assign(s, { level: a, why: age === null ? 'Domain age not available' : `Domain is ${C.ageText(age)} old` });
     }
+    if (['warn', 'bad'].includes(s.level) && cfg.cleared[C.clearKey(s.email)] && C.validDomain(s.domain)) Object.assign(s, { level: 'info', why: 'You said the warnings about this sender are wrong. Open it for the full check' });
     done++; if (r === cur) $('#status').textContent = `Checked ${done} of ${all.length} senders...`;
   };
   const q = [...all]; await Promise.all(Array.from({ length: 4 }, async () => { while (q.length && r === cur) await one(q.shift()); }));
@@ -378,6 +417,11 @@ async function follow() {
 }
 $('#check').onclick = () => check(true);
 $('#mark').onclick = toggleSafe;
+$('#wrong').onclick = askWrong;
+$('#unwrong').onclick = undoWrong;
+$('#fp-ok').onchange = e => { $('#fp-yes').disabled = !e.target.checked; };
+$('#fp-yes').onclick = confirmWrong;
+$('#fp-no').onclick = () => { pendingWrong = null; $('#fp').hidden = true; };
 $('#confirm-yes').onclick = doAction;
 $('#confirm-no').onclick = () => { pending = null; $('#confirm').hidden = true; };
 $('#settings').onclick = () => chrome.runtime.openOptionsPage();

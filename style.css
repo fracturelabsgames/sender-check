@@ -17,6 +17,7 @@ li b{display:flex;align-items:center;gap:6px}li b::after{white-space:pre}#verdic
 #results li>p,#results li>a{margin-left:24px}#results li>a{display:inline-block}button.row span{margin-left:24px}
 #acts{border-top:1px solid var(--line);padding:10px 0}#act-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}#act-buttons button{width:auto;padding:8px 12px}#act-buttons button.plain{border:1px solid var(--line)}#act-buttons button.danger,#confirm-yes{background:var(--bad)}
 #confirm{margin-top:8px;padding:12px;border:1px solid var(--bad);border-radius:8px}#confirm button{width:auto;padding:8px 12px;margin:6px 8px 0 0}
+#safe button.plain{display:block;padding:4px 0;text-align:left}#fp{margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:8px}#fp ul{margin:2px 0 8px;padding-left:18px;list-style:disc}#fp li{padding:1px 0;border:0}#fp button{width:auto;padding:8px 12px;margin:6px 8px 0 0}#fp-keep-head:empty,#fp-keep:empty{display:none}label.tick{display:flex;gap:8px;align-items:flex-start;color:var(--fg)}label.tick input{width:auto;margin:3px 0 0}li.cleared{opacity:.7}
 #safe{border-top:1px solid var(--line);padding-top:8px}#mark{padding:4px 0}
 #offer{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:8px}#offer button{width:auto;padding:8px 12px;margin:4px 8px 0 0}
 li.info b::after{content:" - note"}#senders li.good b::after{content:" - nothing odd"}

@@ -9,7 +9,10 @@
 <ul id="results"></ul>
 <div id="acts" hidden><h3>Unwanted or dangerous?</h3><div id="act-buttons"></div><p id="act-note" class="hint"></p>
 <div id="confirm" hidden><p id="confirm-text"></p><button id="confirm-yes"></button><button id="confirm-no" class="plain">Cancel</button></div></div>
-<div id="safe" hidden><button id="mark" class="plain"></button><p id="safe-note" class="hint"></p></div>
+<div id="safe" hidden><button id="mark" class="plain"></button><button id="wrong" class="plain">This warning is wrong</button><button id="unwrong" class="plain">Bring back the warnings for this sender</button><p id="safe-note" class="hint"></p>
+<div id="fp" hidden><p id="fp-clear-head"></p><ul id="fp-clear"></ul><p id="fp-keep-head" class="hint"></p><ul id="fp-keep"></ul>
+<label class="tick"><input type="checkbox" id="fp-ok"> I checked this sender another way, for example by going to the company's website myself.</label>
+<button id="fp-yes" disabled>Yes, these warnings are wrong</button><button id="fp-no" class="plain">Cancel</button></div></div>
 <form id="li" hidden><h3>LinkedIn, 20 seconds by hand</h3>
 <p><a id="li-person" target="_blank">Search the name</a> <a id="li-company" target="_blank">Search name + company</a></p>
 <p class="hint">On the profile, open More, then "About this profile" for the join date and verification.</p>

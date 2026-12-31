@@ -192,6 +192,55 @@ export function actionPlan(verdictLevel, authLevel, marked) {
     note: forged ? 'Blocking is not offered: this address looks forged, so blocking it would block the real owner, not the scammer.' : '',
     extra: marked ? ' You marked this sender as safe earlier. Continuing removes that mark.' : '' };
 }
+// "This warning is wrong". Only findings about WHO the sender is can be dismissed, and only for a sender whose
+// email is proven to come from that address. Findings about what an email contains are judged on every email.
+export const IDENTITY = ['display', 'name', 'age', 'dns', 'parent', 'free'];
+export const clearKey = email => { const e = String(email || '').trim().toLowerCase(), d = registrable(e.split('@').pop()); return FREEMAIL.has(d) ? e : d; };
+// items: [[id, { level, title }]] as checked, before any dismissal is applied.
+export function clearPlan(items, authLevel, email) {
+  const get = id => (items.find(x => x[0] === id) || [])[1], flagged = items.filter(x => ['warn', 'bad'].includes(x[1].level) && x[0] !== 'cleared' && x[0] !== 'safe');
+  const d = registrable(String(email || '').toLowerCase().split('@').pop());
+  if (authLevel === 'bad') return { ok: false, why: 'This email failed authentication, so the address may be forged. That cannot be dismissed.' };
+  if (authLevel !== 'good') return { ok: false, why: 'This email could not be confirmed as really coming from this address, so its warnings cannot be dismissed.' };
+  if (get('name')?.level === 'bad') return { ok: false, why: 'The domain is a near-copy of a trusted one or is not a normal domain name. That cannot be dismissed.' };
+  if (get('display')?.level === 'bad' && FREEMAIL.has(d)) return { ok: false, why: 'The name claims to be a company but the address is a free account. That cannot be dismissed.' };
+  const clear = flagged.filter(x => IDENTITY.includes(x[0])).map(x => ({ id: x[0], title: x[1].title })), keep = flagged.filter(x => !IDENTITY.includes(x[0])).map(x => ({ id: x[0], title: x[1].title }));
+  if (!clear.length) return { ok: false, keep, why: 'The warnings on this email are about what it contains, not who sent it. Those are checked fresh on every email and cannot be dismissed.' };
+  return { ok: true, clear, keep };
+}
+export function addCleared(cfg, email, ids, day) {
+  const cleared = { ...(cfg.cleared || {}) }, k = clearKey(email), ok = ids.filter(i => IDENTITY.includes(i));
+  if (k && ok.length) cleared[k] = { on: day, ids: [...new Set([...(cleared[k]?.ids || []), ...ok])], by: String(email).trim().toLowerCase() };
+  return { cleared };
+}
+export function removeCleared(cfg, email) { const cleared = { ...(cfg.cleared || {}) }; delete cleared[clearKey(email)]; return { cleared }; }
+// What a stored dismissal does to this email: which rows to soften, and the note to show at the top.
+export function clearedNote(email, cleared, authLevel) {
+  const e = (cleared || {})[clearKey(email)]; if (!e) return null;
+  const base = `You told Sender Check the warnings about this sender were wrong (${e.on}).`;
+  if (authLevel === 'good') return { ids: e.ids.filter(i => IDENTITY.includes(i)), level: 'info', text: base + ' Those rows are shown as notes. Everything about the content of this email is still checked.' };
+  return { ids: [], level: authLevel === 'bad' ? 'bad' : authLevel === 'unknown' ? 'unknown' : 'warn', text: base + (authLevel === 'bad' ? ' But this email failed authentication, so it may be a forgery. All warnings are shown again.' : ' But this email could not be confirmed as really coming from them, so all warnings are shown again.') };
+}
+// A sender domain must look like a real host name before it is put into any lookup address.
+export const validDomain = d => typeof d === 'string' && d.length <= 253 && /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/.test(d) && /[a-z]/.test(d.split('.').pop()) && !/^-|-$/.test(d.split('.').pop());
+// Reads IANA's list of domain registries defensively: the list decides which servers the extension may contact,
+// so anything that is not a plain https address of a named host is dropped. Returns Map(ending -> registry address).
+export function rdapServices(table) {
+  const out = new Map();
+  if (!table || !Array.isArray(table.services)) return out;
+  for (const s of table.services) {
+    if (!Array.isArray(s) || !Array.isArray(s[0]) || !Array.isArray(s[1])) continue;
+    let base = null;
+    for (const u of s[1]) {
+      if (typeof u !== 'string' || u.length > 200 || base) continue;
+      try { const p = new URL(u); if (p.protocol === 'https:' && !p.username && !p.password && !p.port && !p.search && !p.hash && validDomain(p.hostname)) base = p.origin + p.pathname.replace(/\/*$/, '/'); } catch { /* skipped */ }
+    }
+    if (!base) continue;
+    for (const t of s[0]) { const k = typeof t === 'string' ? t.toLowerCase() : ''; if (/^[a-z0-9-]{2,63}$/.test(k) && !out.has(k)) out.set(k, base); }
+    if (out.size > 3000) break;
+  }
+  return out;
+}
 export function parseRdap(j) {
   const ev = a => (j.events || []).find(e => e.eventAction === a)?.eventDate || null;
   const org = role => { const e = (j.entities || []).find(x => (x.roles || []).includes(role)); return e?.vcardArray?.[1]?.find(v => v[0] === 'fn' || v[0] === 'org')?.[3] || null; };

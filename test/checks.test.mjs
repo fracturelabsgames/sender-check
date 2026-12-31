@@ -136,3 +136,61 @@ test('actionPlan: which block/report buttons are offered', () => {
   assert.match(C.actionPlan('warn', 'good', true).extra, /removes that mark/);
   for (const k of ['phishing', 'spam', 'block']) assert.ok(C.ACTIONS[k].label && C.ACTIONS[k].ask && C.ACTIONS[k].yes);
 });
+
+test('validDomain: only real host names reach a lookup address', () => {
+  for (const ok of ['example.com', 'mail.firm.co.ae', 'xn--80ak6aa92e.com', 'a-b.example.org']) assert.equal(C.validDomain(ok), true, ok);
+  for (const bad of ['', 'localhost', 'example.com/../../x', 'a b.com', 'evil.com?x=1', 'evil.com#x', 'user@evil.com', '1.2.3.4', '-a.com', 'a..com', 'exa_mple.com', 'EXAMPLE.com', 'a.com.', 'x'.repeat(260) + '.com', null, 42])
+    assert.equal(C.validDomain(bad), false, String(bad));
+});
+test('rdapServices: only plain https registry addresses are accepted', () => {
+  const m = C.rdapServices({ services: [
+    [['com', 'net'], ['https://rdap.verisign.com/com/v1/']],
+    [['io'], ['http://plain.example/', 'https://rdap.identitydigital.services/rdap']],
+    [['evil1'], ['https://user:pw@rdap.example.org/']],
+    [['evil2'], ['https://rdap.example.org:8443/']],
+    [['evil3'], ['https://10.0.0.1/']],
+    [['evil4'], ['https://rdap.example.org/?next=https://x.example']],
+    [['evil5'], ['javascript:alert(1)']],
+    [['com'], ['https://second-claim.example.org/']],
+    [['BAD TLD', '../x'], ['https://rdap.example.org/']],
+    'junk', [['x']], [null, null],
+  ] });
+  assert.equal(m.get('com'), 'https://rdap.verisign.com/com/v1/');
+  assert.equal(m.get('net'), 'https://rdap.verisign.com/com/v1/');
+  assert.equal(m.get('io'), 'https://rdap.identitydigital.services/rdap/');
+  assert.equal(m.size, 3);
+  for (const junk of [null, {}, { services: 'x' }, [], 'str']) assert.equal(C.rdapServices(junk).size, 0);
+});
+
+test('clearPlan: only sender-identity warnings can be dismissed, and only for a proven sender', () => {
+  const it = o => Object.entries(o).map(([id, level]) => [id, { level, title: id }]);
+  const p = C.clearPlan(it({ name: 'warn', age: 'bad', text: 'bad', links: 'warn', auth: 'good', files: 'info' }), 'good', 'billing@replicate.email');
+  assert.equal(p.ok, true);
+  assert.deepEqual(p.clear.map(x => x.id), ['name', 'age']);
+  assert.deepEqual(p.keep.map(x => x.id), ['text', 'links']);
+  assert.equal(C.clearPlan(it({ name: 'warn', auth: 'bad' }), 'bad', 'a@firm.com').ok, false);      // forged
+  assert.equal(C.clearPlan(it({ name: 'warn', auth: 'warn' }), 'warn', 'a@firm.com').ok, false);    // not proven
+  assert.equal(C.clearPlan(it({ name: 'warn' }), undefined, 'a@firm.com').ok, false);
+  assert.equal(C.clearPlan(it({ name: 'bad', auth: 'good' }), 'good', 'a@paypa1.com').ok, false);   // near-copy
+  assert.equal(C.clearPlan(it({ display: 'bad', free: 'warn', auth: 'good' }), 'good', 'x@gmail.com').ok, false); // brand name on free mail
+  assert.equal(C.clearPlan(it({ display: 'bad', auth: 'good' }), 'good', 'x@stripe-mail.net').ok, true);
+  const c = C.clearPlan(it({ text: 'bad', links: 'bad', auth: 'good' }), 'good', 'a@firm.com');
+  assert.equal(c.ok, false); assert.match(c.why, /contains/);
+});
+test('cleared senders: stored per company domain or exact free-mail address, applied only when authenticated', () => {
+  assert.equal(C.clearKey('Billing@mail.Replicate.email'), 'replicate.email');
+  assert.equal(C.clearKey('Bob@Gmail.com'), 'bob@gmail.com');
+  let cfg = C.addCleared({}, 'billing@replicate.email', ['name', 'age', 'text', 'links'], '2026-12-31');
+  assert.deepEqual(cfg.cleared['replicate.email'].ids, ['name', 'age']);                 // content ids can never be stored
+  cfg = C.addCleared(cfg, 'other@replicate.email', ['dns'], '2027-01-02');
+  assert.deepEqual(cfg.cleared['replicate.email'].ids, ['name', 'age', 'dns']);
+  assert.deepEqual(C.clearedNote('x@replicate.email', cfg.cleared, 'good').ids, ['name', 'age', 'dns']);
+  assert.equal(C.clearedNote('x@replicate.email', cfg.cleared, 'good').level, 'info');
+  assert.deepEqual(C.clearedNote('x@replicate.email', cfg.cleared, 'bad').ids, []);
+  assert.equal(C.clearedNote('x@replicate.email', cfg.cleared, 'bad').level, 'bad');
+  assert.deepEqual(C.clearedNote('x@replicate.email', cfg.cleared, 'warn').ids, []);
+  assert.equal(C.clearedNote('x@replicate-email.com', cfg.cleared, 'good'), null);
+  cfg = C.addCleared(cfg, 'bob@gmail.com', ['free'], 'd');
+  assert.equal(C.clearedNote('alice@gmail.com', cfg.cleared, 'good'), null);
+  assert.deepEqual(C.removeCleared(cfg, 'any@replicate.email').cleared['replicate.email'], undefined);
+});

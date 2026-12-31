@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sender Check",
-  "version": "0.8.0",
+  "version": "0.10.0",
   "description": "Checks who is really behind the email you are reading in Gmail.",
   "action": {
     "default_icon": {
@@ -24,11 +24,7 @@
     "https://mail.google.com/*",
     "https://dns.google/*",
     "https://www.virustotal.com/*",
-    "https://data.iana.org/*",
-    "https://rdap.org/*"
-  ],
-  "optional_host_permissions": [
-    "https://*/*"
+    "https://data.iana.org/*"
   ],
   "side_panel": {
     "default_path": "panel.html"
