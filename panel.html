@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sender Check</title><link rel="stylesheet" href="style.css"></head><body>
+<header><div class="brand"><img src="icons/128.png" alt="" width="28" height="28"><h1><span>Sender</span> Check</h1><span class="beta">Beta</span></div><button id="settings" class="plain">Settings</button></header>
+<button id="check">Check this email</button>
+<p id="status" role="status"></p><p id="error" role="alert"></p>
+<div id="offer" hidden><p>You have checked a few emails now. Check each email you open automatically?</p><button id="yes">Turn on automatic</button><button id="no" class="plain">No thanks</button></div>
+<section id="list" hidden><ul id="senders"></ul></section>
+<section id="email" hidden><p id="who"></p>
+<div id="verdict" hidden><h2></h2><p></p></div>
+<ul id="results"></ul>
+<div id="acts" hidden><h3>Unwanted or dangerous?</h3><div id="act-buttons"></div><p id="act-note" class="hint"></p>
+<div id="confirm" hidden><p id="confirm-text"></p><button id="confirm-yes"></button><button id="confirm-no" class="plain">Cancel</button></div></div>
+<div id="safe" hidden><button id="mark" class="plain"></button><p id="safe-note" class="hint"></p></div>
+<form id="li" hidden><h3>LinkedIn, 20 seconds by hand</h3>
+<p><a id="li-person" target="_blank">Search the name</a> <a id="li-company" target="_blank">Search name + company</a></p>
+<p class="hint">On the profile, open More, then "About this profile" for the join date and verification.</p>
+<label>Profile<select name="found"><option value="">Choose</option><option value="yes">Found, company matches</option><option value="other">Found, different company</option><option value="no">Not found</option></select></label>
+<label>Joined LinkedIn<select name="joined"><option value="">Not checked</option><option value="old">Over 6 months ago</option><option value="new">In the last 6 months</option></select></label>
+<label>Connections<select name="conn"><option value="">Not checked</option><option value="many">100 or more</option><option value="few">Under 100</option></select></label>
+<label>Verified<select name="ver"><option value="">Not checked</option><option value="yes">Yes</option><option value="no">No</option></select></label></form>
+<details id="more"><summary>Compare with the company's real website</summary><form id="compare"><label>Website<input id="claimed" placeholder="example.com" autocomplete="off"></label><button>Compare</button></form></details></section>
+<fieldset id="modes"><legend>When to check</legend>
+<label><input type="radio" name="mode" value="manual"> Manual</label><label><input type="radio" name="mode" value="auto"> Automatic</label>
+<p id="mode-note" class="hint"></p></fieldset>
+<script type="module" src="panel.js"></script></body></html>

@@ -1,0 +1,22 @@
+:root{color-scheme:light dark;--bg:#fff;--fg:#17202a;--mute:#5b6673;--line:#d9dee4;--act:#174ea6;--good:#17703a;--warn:#8a5300;--bad:#b3261e;--unknown:#5b6673}
+@media(prefers-color-scheme:dark){:root{--bg:#171b20;--fg:#e8ecf0;--mute:#a3adb8;--line:#353c45;--act:#8ab4f8;--good:#6fd08c;--warn:#f2b45c;--bad:#ff8a80;--unknown:#a3adb8}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{min-width:280px;margin:0;padding:16px;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--fg)}body.wide{width:auto;max-width:560px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center}h1{font-size:17px;margin:0 0 8px}h2{font-size:18px;margin:0}h3{font-size:14px;margin:0}p{margin:4px 0;overflow-wrap:anywhere}
+label{display:block;margin:10px 0;color:var(--mute)}input,textarea,select{display:block;width:100%;margin-top:4px;padding:8px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px}
+button{width:100%;padding:10px;font:inherit;font-weight:600;color:var(--bg);background:var(--act);border:0;border-radius:6px;cursor:pointer}button:disabled{opacity:.6}button.plain{width:auto;padding:4px;background:none;color:var(--act)}
+a{color:var(--act);margin-right:12px}:focus-visible{outline:2px solid var(--act);outline-offset:2px}#error{color:var(--bad)}#error:empty,#who:empty{display:none}#who{margin-top:12px;font-weight:600}.hint{color:var(--mute);font-size:13px}
+#verdict{margin:10px 0;padding:12px;border:1px solid currentColor;border-radius:8px}#verdict p{color:var(--fg)}.good{--c:var(--good)}.warn{--c:var(--warn)}.bad{--c:var(--bad)}.unknown{--c:var(--unknown)}#verdict{color:var(--c)}
+ul{list-style:none;margin:0;padding:0}li{padding:10px 0;border-top:1px solid var(--line)}li b{color:var(--c)}li b::after{font-weight:400}li.good b::after{content:" - OK"}li.warn b::after{content:" - check"}li.bad b::after{content:" - warning"}li.unknown b::after{content:" - not checked"}form{border-top:1px solid var(--line);padding-top:12px}
+.info{--c:var(--unknown)}button.row{display:block;padding:0;text-align:left;font-weight:400;background:none;color:var(--fg)}button.row span{display:block;overflow-wrap:anywhere;color:var(--mute)}button.row span:last-child{color:var(--fg)}#senders li.info b::after{content:" - personal"}
+#status:empty{display:none}details{border-top:1px solid var(--line);padding:12px 0;margin-top:12px}summary{cursor:pointer;color:var(--act)}#compare{border:0;padding:0}
+fieldset{border:0;border-top:1px solid var(--line);margin:16px 0 0;padding:12px 0 0}legend{float:left;margin-right:12px}fieldset label{display:inline-flex;align-items:center;gap:6px;margin:0 12px 0 0;color:var(--fg)}fieldset .hint{clear:both}input[type=radio]{width:auto;margin:0}
+.brand{display:flex;align-items:center;gap:8px}.brand img{border-radius:7px;display:block}.brand h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}.brand h1 span{font-weight:400}
+.beta{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--act);border:1px solid currentColor;border-radius:999px;padding:1px 7px}header{margin-bottom:12px}h2.sub{margin:4px 0 8px;font-size:15px}
+.ic{width:18px;height:18px;flex:none}.ic .f{fill:var(--c,var(--unknown))}.ic .s{fill:none;stroke:var(--bg);stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}.ic .d{fill:var(--bg)}
+li b{display:flex;align-items:center;gap:6px}li b::after{white-space:pre}#verdict h2{display:flex;align-items:center;gap:8px}#verdict .ic{width:26px;height:26px}
+#results li>p,#results li>a{margin-left:24px}#results li>a{display:inline-block}button.row span{margin-left:24px}
+#acts{border-top:1px solid var(--line);padding:10px 0}#act-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}#act-buttons button{width:auto;padding:8px 12px}#act-buttons button.plain{border:1px solid var(--line)}#act-buttons button.danger,#confirm-yes{background:var(--bad)}
+#confirm{margin-top:8px;padding:12px;border:1px solid var(--bad);border-radius:8px}#confirm button{width:auto;padding:8px 12px;margin:6px 8px 0 0}
+#safe{border-top:1px solid var(--line);padding-top:8px}#mark{padding:4px 0}
+#offer{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:8px}#offer button{width:auto;padding:8px 12px;margin:4px 8px 0 0}
+li.info b::after{content:" - note"}#senders li.good b::after{content:" - nothing odd"}

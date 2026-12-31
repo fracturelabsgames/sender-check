@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sender Check settings</title><link rel="stylesheet" href="style.css"></head><body class="wide">
+<header><div class="brand"><img src="icons/128.png" alt="" width="28" height="28"><h1><span>Sender</span> Check</h1><span class="beta">Beta</span></div></header>
+<h2 class="sub">Settings</h2>
+<label>VirusTotal API key<input id="key" type="password" autocomplete="off"></label>
+<p class="hint">Free with a VirusTotal account, under your profile, API key. Stored only in this browser.</p>
+<label>Domains you trust, one per line<textarea id="trusted" rows="8" placeholder="fracturelabs.net"></textarea></label>
+<p class="hint">Your own company, partners and investors. Senders with a near-identical domain get flagged.</p>
+<button id="save">Save</button>
+<button id="allow" class="plain">Allow lookups for more domain endings</button>
+<p class="hint">Some domain registries block lookups unless you grant this wider site access. Only needed if domain history often says "No registration date available".</p><p id="msg" role="status"></p>
+<script type="module" src="options.js"></script></body></html>
